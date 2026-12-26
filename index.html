@@ -149,12 +149,14 @@ const datum=x=>x.toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:
 return 'Guten Tag'+(name?' '+name:'')+',\nDurch die genommene Leistung von '+auftrag+' am '+datum(d)+' um '+d.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr fällt die Rechnung von '+m[2]+' € an.\nDie Rechnung ist bis zum '+datum(frist)+' zu zahlen.\nMit freundlichen Grüßen Fred'}
 function kopierknopf(li,v){const text=rechnungstext(v);if(!text)return;const k=el('button','Text kopieren');k.className='leise';k.style.marginLeft='.5rem';
 k.onclick=async()=>{try{await navigator.clipboard.writeText(text);k.textContent='Kopiert ✓'}catch(e){const f=el('textarea','');f.value=text;f.rows=7;f.style.cssText='width:100%;margin-top:.5rem';li.append(f);f.select();k.textContent='Unten markieren und kopieren'}};li.append(k)}
-function erinnern(li,t){
+function erinnern(li,t,gemacht){
 const k=el('button','Erinnern'),box=el('div',''),i=el('input',''),a=el('a','In Kalender eintragen');
 k.className='leise';k.style.marginLeft='.5rem';box.hidden=true;i.type='datetime-local';i.style.marginTop='.5rem';i.setAttribute('aria-label','Zeitpunkt der Erinnerung');
 a.download='erinnerung.ics';a.style.cssText='color:var(--acc);font-weight:600';
 const z=d=>{const n=x=>String(x).padStart(2,'0');return d.getFullYear()+n(d.getMonth()+1)+n(d.getDate())+'T'+n(d.getHours())+n(d.getMinutes())+'00'};
-const m=new Date();m.setDate(m.getDate()+1);m.setHours(17,0,0,0);
+// 7 Tage nach dem Auftrag; liegt das schon zurück, dann morgen um 17 Uhr
+let m=new Date(gemacht||0);m.setDate(m.getDate()+7);
+if(!gemacht||m<=Date.now()){m=new Date();m.setDate(m.getDate()+1);m.setHours(17,0,0,0)}
 i.value=z(m).replace(/(....)(..)(..)T(..)(..)../,'$1-$2-$3T$4:$5');
 const neu=()=>{const d=new Date(i.value);a.hidden=isNaN(d);if(a.hidden)return;const q=x=>x.replace(/[\\;,]/g,'\\$&'),titel=q('Bezahlung offen: '+t.split(': ')[0]);
 a.href='data:text/calendar;charset=utf-8,'+encodeURIComponent(['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Auftraege//DE','BEGIN:VEVENT','UID:'+Date.now()+'@auftraege','DTSTAMP:'+new Date().toISOString().replace(/[-:]|\.\d+/g,''),'DTSTART:'+z(d),'DTEND:'+z(new Date(d.getTime()+900000)),'SUMMARY:'+titel,'DESCRIPTION:'+q(t),'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+titel,'TRIGGER:PT0S','END:VALARM','END:VEVENT','END:VCALENDAR'].join('\r\n'))};
@@ -208,7 +210,7 @@ const info=el('span',titel(a));info.append(el('br',''),el('small',euro(a.lohn)+'
 r.append(info,go,weg);li.append(r);return li}));
 if(!s.auftraege.length)$('liste').append(el('li','Noch keine Aufträge. Tippe unten auf „Neuer Auftrag“.'));
 $('verlauf').replaceChildren(...sortiert().map(([v,i])=>{const t=v.t||v,li=el('li',t);if(v.d)li.append(el('br',''),el('small',new Date(v.d).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})+' Uhr'));if(t.startsWith('Abgezogen: '))return li;
-const b=el('button',v.p?'Bezahlt':'Noch nicht bezahlt');b.style.cssText='color:#fff;background:'+(v.p?'#1b7f3b':'#c62828');b.onclick=()=>{s.verlauf[i]={t,d:v.d,w:v.w,p:!v.p};speichern()};li.append(el('br',''),b);if(!v.p){kopierknopf(li,v);erinnern(li,t)}return li}));
+const b=el('button',v.p?'Bezahlt':'Noch nicht bezahlt');b.style.cssText='color:#fff;background:'+(v.p?'#1b7f3b':'#c62828');b.onclick=()=>{s.verlauf[i]={t,d:v.d,w:v.w,p:!v.p};speichern()};li.append(el('br',''),b);if(!v.p){kopierknopf(li,v);erinnern(li,t,v.d)}return li}));
 if(!s.verlauf.length)$('verlauf').append(el('li','Noch nichts erledigt.'));
 else if(!$('verlauf').children.length)$('verlauf').append(el('li','Keine Einträge für diese Personen.'));
 }
