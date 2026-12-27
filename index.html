@@ -48,6 +48,7 @@ details[name="geldaktion"][open]{padding-bottom:.75rem}
 <main>
 <div class="reihe"><h1>Aufträge</h1><button class="leise" id="zahn" aria-label="Einstellungen" aria-expanded="false" style="font-size:1.5rem;line-height:1">⚙️</button></div>
 <section id="einst" hidden>
+<p id="wmeld">Bildschirm anlassen: wird geprüft …</p>
 <h2>Konto</h2>
 <div id="kaus"><input id="kmail" type="email" autocomplete="email" placeholder="E-Mail" aria-label="E-Mail">
 <input id="kpw" type="password" autocomplete="current-password" placeholder="Passwort (mind. 6 Zeichen)" aria-label="Passwort">
@@ -235,8 +236,11 @@ $('abBtn').onclick=()=>abziehen(false);$('abZiel').onclick=()=>abziehen(true);
 setInterval(tick,500);zeigen();
 // Bildschirm anlassen, solange die App sichtbar ist
 let wach=null,wartet=false;
-async function wachbleiben(){if(wartet||document.visibilityState!=='visible'||(wach&&!wach.released)||!('wakeLock' in navigator))return;wartet=true;try{wach=await navigator.wakeLock.request('screen')}catch(e){}wartet=false}
-document.addEventListener('visibilitychange',wachbleiben);document.addEventListener('click',wachbleiben);wachbleiben();
+const wmeld=t=>{const e=document.getElementById('wmeld');if(e)e.textContent='Bildschirm anlassen: '+t};
+async function wachbleiben(){if(wartet||document.visibilityState!=='visible'||(wach&&!wach.released))return;
+if(!('wakeLock' in navigator))return wmeld('wird von diesem Browser nicht unterstützt');
+wartet=true;try{wach=await navigator.wakeLock.request('screen');wmeld('aktiv ✓');wach.addEventListener('release',()=>{wmeld('unterbrochen');setTimeout(wachbleiben,1000)})}catch(e){wmeld('blockiert ('+e.name+')')}wartet=false}
+document.addEventListener('visibilitychange',wachbleiben);document.addEventListener('click',wachbleiben);setInterval(wachbleiben,10000);wachbleiben();
 function abgelaufen(){const rest=s.auftraege.filter(a=>!a.frist||a.frist>Date.now());if(rest.length<s.auftraege.length){s.auftraege=rest;speichern()}}
 setInterval(abgelaufen,1000);abgelaufen();
 // einmalig den Stand aus einem früheren Account auf dieses Gerät holen
