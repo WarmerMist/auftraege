@@ -56,7 +56,7 @@ const fa=()=>firebase.app(APP).auth(),fs=()=>firebase.app(APP).firestore();</scr
 <div id="tor"><section>
 <h1>Aufträge</h1>
 <p>Melde dich an oder erstelle ein Konto, um die App zu benutzen.</p>
-<p><small>Version 8</small></p>
+<p><small>Version 9</small></p>
 <div id="kliste2"></div>
 <div id="kaus"><input id="kmail" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Benutzername" aria-label="Benutzername">
 <input id="kpw" type="password" autocomplete="current-password" placeholder="Passwort (mind. 6 Zeichen)" aria-label="Passwort">
@@ -142,7 +142,7 @@ const fa=()=>firebase.app(APP).auth(),fs=()=>firebase.app(APP).firestore();</scr
 <button id="neu">Auftrag einstellen</button>
 </section>
 <section><h2>Offene Aufträge</h2><ul id="liste"></ul><p id="ghinweis" hidden>Tritt unter ⚙️ einer Gruppe bei.</p><ul id="gliste" hidden></ul><p id="gmeld2"></p><div id="undo" hidden style="margin-top:.6rem"><span id="utext"></span> <button type="button" class="leise" id="uknopf">Rückgängig</button></div></section>
-<section id="vsec"><div id="vtabs" class="reihe" hidden><button type="button" id="ter">Erledigt</button><button type="button" id="tauf" class="leise">Aufgegeben</button></div><ul id="aliste" hidden></ul><h2>Verlauf</h2><select id="sort" aria-label="Verlauf sortieren" style="width:100%;font:inherit;padding:.6rem;border-radius:8px;background:var(--bg);color:var(--ink);border:1px solid var(--line)"><option value="neu">Zuletzt gemacht</option><option value="offen">Noch nicht bezahlt zuerst</option></select>
+<section id="vsec"><div id="vtabs" class="reihe" hidden><button type="button" id="ter">Erledigt</button><button type="button" id="tauf" class="leise">Aufgegeben</button><button type="button" id="ttr" class="leise">Transaktionen</button></div><ul id="aliste" hidden></ul><h2>Verlauf</h2><select id="sort" aria-label="Verlauf sortieren" style="width:100%;font:inherit;padding:.6rem;border-radius:8px;background:var(--bg);color:var(--ink);border:1px solid var(--line)"><option value="neu">Zuletzt gemacht</option><option value="offen">Noch nicht bezahlt zuerst</option></select>
 <details style="margin:.6rem 0"><summary style="cursor:pointer;color:var(--acc);font-weight:600">Personen auswählen</summary><div id="haken"></div></details><div id="sammel"></div><ul id="verlauf"></ul></section>
 
 </main>
@@ -394,7 +394,7 @@ const ich=()=>{const e=auth.currentUser&&auth.currentUser.email;return e&&e.ends
 const an=()=>s.modus==='gruppe',gr=id=>db.collection('gruppen').doc(id);
 const melde=t=>{$('gmeld').textContent=$('gmeld2').textContent=t};
 let key='',stopp=null,stopp2=null,jobs=[],auf=false,meine=[];
-window.meldeErledigt=(a,betrag)=>{const r=gr(a.gruppe).collection('erledigt').doc();r.set({name:a.name,auftraggeber:a.auftraggeber,macher:auth.currentUser.uid,von:ich(),betrag,d:Date.now(),status:'offen'}).catch(()=>sag('Der Auftraggeber sieht den Auftrag nicht. Bitte Regeln und Internet prüfen.'));return a.gruppe+'/'+r.id};
+window.meldeErledigt=(a,betrag)=>{const r=gr(a.gruppe).collection('erledigt').doc();r.set({name:a.name,auftraggeber:a.auftraggeber,macher:auth.currentUser.uid,von:ich(),zahler:a.person,betrag,d:Date.now(),status:'offen'}).catch(()=>sag('Der Auftraggeber sieht den Auftrag nicht. Bitte Regeln und Internet prüfen.'));return a.gruppe+'/'+r.id};
 let gemacht={},stopp3=null;
 const satz=(gid,status)=>{const[g,id]=gid.split('/');return gr(g).collection('erledigt').doc(id).update({status}).catch(()=>sag('Das hat nicht geklappt. Bitte Internet und Regeln prüfen.'))};
 const knopf=(t,f,farbe)=>{const b=el('button',t);b.type='button';b.style.cssText='margin:.3rem .3rem 0 0;color:#fff;background:'+farbe;b.onclick=f;return b};
@@ -404,20 +404,28 @@ if(v.p)box.append(el('small','✓ Bezahlt'));else if(st==='bar')box.append(el('s
 // Überweisung gutschreiben (nur einmal, weil der Eintrag danach bezahlt ist)
 let letzte=[],laeuft=false;const gemeldet=new Set();
 function eingang(){if(laeuft)return;laeuft=true;let neu=false;for(const d of letzte){const x=d.data(),gid=s.gruppe+'/'+d.id;gemacht[gid]=x.status;const v=s.verlauf.find(v=>v.gid===gid);if(!v)continue;
-if(!v.p&&(x.status==='ueberwiesen'||x.status==='bezahlt')){if(x.status==='ueberwiesen')s.geld+=x.betrag;v.p=true;neu=true}
+if(!v.p&&(x.status==='ueberwiesen'||x.status==='bezahlt')){const tg=x.trinkgeld||0;if(x.status==='ueberwiesen')s.geld+=x.betrag+tg;if(tg){s.gesamt+=tg;v.t=v.t.replace(/( = \+[\d.]+,\d\d\s€)/,'$1 und '+euro(tg)+' Trinkgeld')}v.p=true;neu=true}
 }
 if(neu)speichern();laeuft=false}
 // Person A: überweisen oder bar bezahlen
-async function zahlen(x,status){if(status==='ueberwiesen'&&s.geld<x.betrag)return sag('Nicht genug Guthaben.'),melde('Nicht genug Guthaben.');
+async function zahlen(x,status){const w=(eingaben[x.id]||'').trim(),trinkgeld=w?cent(w):0;if(w&&!(trinkgeld>0))return melde('Bitte das Trinkgeld als Zahl eingeben, z. B. 2,50.');const summe=x.betrag+trinkgeld;if(status==='ueberwiesen'&&s.geld<summe)return sag('Nicht genug Guthaben.'),melde('Nicht genug Guthaben.');
 const ref=gr(s.gruppe).collection('erledigt').doc(x.id);
-try{await db.runTransaction(async tx=>{const d=await tx.get(ref);if(d.data().status!=='offen')throw 0;tx.update(ref,{status})})}catch(e){return melde('Das hat nicht geklappt. Bitte Internet und Regeln prüfen.')}
-if(status==='ueberwiesen'){s.geld-=x.betrag;log('Abgezogen: −'+euro(x.betrag)+' (Überweisung an '+gross(x.von)+': '+x.name+')');speichern()}}
-function zahlknoepfe(li,x){li.append(el('br',''));if(x.status==='offen'){let sicher=false;const u=knopf('Überweisen',()=>{if(!sicher){sicher=true;u.textContent='Nochmal tippen: '+euro(x.betrag);return}u.disabled=true;zahlen(x,'ueberwiesen')},'#1557c0');li.append(u,knopf('Bar bezahlt',()=>zahlen(x,'bar'),'#555'))}
+try{await db.runTransaction(async tx=>{const d=await tx.get(ref);if(d.data().status!=='offen')throw 0;tx.update(ref,{status,trinkgeld})})}catch(e){return melde('Das hat nicht geklappt. Bitte Internet und Regeln prüfen.')}
+if(status==='ueberwiesen'){delete eingaben[x.id];s.geld-=summe;log('Abgezogen: −'+euro(summe)+' (Überweisung an '+gross(x.von)+': '+x.name+')');speichern()}}
+function zahlknoepfe(li,x){li.append(el('br',''));if(x.status==='offen'){const tf=el('input','');tf.inputMode='decimal';tf.placeholder='Trinkgeld in € (optional)';tf.value=eingaben[x.id]||'';tf.oninput=()=>eingaben[x.id]=tf.value;li.append(tf);let sicher=false;const u=knopf('Überweisen',()=>{if(!sicher){sicher=true;u.textContent='Nochmal tippen: '+euro(x.betrag+(cent(tf.value)||0));return}u.disabled=true;zahlen(x,'ueberwiesen')},'#1557c0');li.append(u,knopf('Bar bezahlt',()=>zahlen(x,'bar'),'#555'))}
 else li.append(el('small',{bar:'Bar: wartet auf Bestätigung',ueberwiesen:'✓ Überwiesen',bezahlt:'✓ Bezahlt'}[x.status]||''))}
-function reiter(){const g=an()&&!!s.gruppe&&!!ich();if(!g)auf=false;$('vtabs').hidden=!g;$('aliste').hidden=!auf;$('vsec').classList.toggle('auf',auf);$('ter').className=auf?'leise':'';$('tauf').className=auf?'':'leise';
-$('aliste').replaceChildren(...meine.map(x=>{const li=el('li',x.name);li.append(el('br',''),el('small','Erledigt von '+gross(x.von)+' · '+euro(x.betrag)+' · '+new Date(x.d).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'})));zahlknoepfe(li,x);return li}));
-if(!meine.length)$('aliste').append(el('li','Noch keiner deiner Aufträge wurde erledigt.'))}
-$('ter').onclick=()=>{auf=false;reiter()};$('tauf').onclick=()=>{auf=true;reiter()};
+const zeit=d=>new Date(d).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'});
+// Zahlungsfrist: 14 Tage nach Erledigung
+const rest=d=>{const n=Math.ceil((d+14*864e5-Date.now())/864e5);return n>0?'noch '+n+(n===1?' Tag':' Tage')+' Zeit':'Frist abgelaufen'};
+let ansicht='er';const eingaben={};
+function reiter(){const g=an()&&!!s.gruppe&&!!ich();if(!g)ansicht='er';auf=ansicht!=='er';$('trink').hidden=!!(s.aktiv&&s.aktiv.auftraggeber);
+$('vtabs').hidden=!g;$('aliste').hidden=!auf;$('vsec').classList.toggle('auf',auf);for(const[id,a]of[['ter','er'],['tauf','auf'],['ttr','tr']])$(id).className=ansicht===a?'':'leise';
+const eintrag=(titel,zeile)=>{const li=el('li',titel);li.append(el('br',''),el('small',zeile));return li};
+if(ansicht==='auf'){$('aliste').replaceChildren(...meine.map(x=>{const li=eintrag(x.name,'Erledigt von '+gross(x.von)+' · '+euro(x.betrag+(x.trinkgeld||0))+' · '+zeit(x.d));zahlknoepfe(li,x);return li}));if(!meine.length)$('aliste').append(el('li','Noch keiner deiner Aufträge wurde erledigt.'))}
+if(ansicht==='tr'){const offen=x=>x.status==='offen'||x.status==='bar',ich1=meine.filter(offen),mir=letzte.map(d=>d.data()).filter(offen),kopf=t=>{const li=el('li',t);li.style.fontWeight=700;return li};
+$('aliste').replaceChildren(kopf('Du musst noch bezahlen'),...ich1.map(x=>{const li=eintrag(gross(x.von)+': '+x.name+' · '+euro(x.betrag),'Du hast '+rest(x.d));zahlknoepfe(li,x);return li}),...(ich1.length?[]:[el('li','Nichts offen.')]),
+kopf('Du bekommst noch'),...mir.map(x=>eintrag((x.zahler||'Auftraggeber')+': '+x.name+' · '+euro(x.betrag),(x.zahler||'Der Auftraggeber')+' hat '+rest(x.d)+(x.status==='bar'?' · bar gemeldet, bitte unter „Erledigt“ bestätigen':''))),...(mir.length?[]:[el('li','Nichts offen.')]))}}
+for(const[id,a]of[['ter','er'],['tauf','auf'],['ttr','tr']])$(id).onclick=()=>{ansicht=a;reiter()};
 async function nehmen(j){if(s.aktiv)return melde('Beende zuerst deinen laufenden Auftrag.');
 const ref=gr(s.gruppe).collection('auftraege').doc(j.id);
 try{await db.runTransaction(async tx=>{if(!(await tx.get(ref)).exists)throw{code:'weg'};tx.delete(ref)})}catch(e){return melde(e.code==='weg'?'Der Auftrag ist schon vergeben.':'Das hat nicht geklappt. Bitte Internet prüfen.')}
