@@ -1,6 +1,6 @@
 // Konto und Abgleich über Firebase
 (()=>{
-const status=t=>{$('kmeld').textContent=t};
+const status=t=>{$('kmeld').textContent=t;$('kstat').textContent=t};
 if(!window.firebase){status('Konto gerade nicht erreichbar. Bitte mit Internet neu öffnen.');return}
 firebase.initializeApp({apiKey:'AIzaSyD7mqDQRToHHQdY4JZ7-mzfTx-f8ggpToU',authDomain:'auftraegeapp.firebaseapp.com',projectId:'auftraegeapp',storageBucket:'auftraegeapp.firebasestorage.app',messagingSenderId:'669402027642',appId:'1:669402027642:web:d500928901c9470d960dc3'});
 const auth=firebase.auth(),db=firebase.firestore(),leer=()=>({geld:0,ziel:0,auftraege:[],aktiv:null,verlauf:[],gesamt:0});
@@ -25,15 +25,19 @@ status('Abgeglichen ✓')}
 busy=false;if(nochmal)abgleich()}
 window.geaendert=()=>{zaehler++;const m=meta();if(m.uid){m.dirty=true;merke(m)}abgleich()};
 auth.onAuthStateChanged(u=>{user=u;if(stopp){stopp();stopp=null}
-$('kaus').hidden=!!u;$('kein').hidden=!u;
-if(!u)return status('Nicht angemeldet.');
-$('kwer').textContent='Angemeldet als '+u.email;status('Gleiche ab …');
+$('kaus').hidden=!!u;$('kein').hidden=!u;document.body.classList.toggle('gesperrt',!u);
+if(!u)return status('');
+$('kwer').textContent='Angemeldet als '+u.email.replace('@auftraegeapp.firebaseapp.com','');status('Gleiche ab …');
 stopp=db.collection('staende').doc(u.uid).onSnapshot(()=>abgleich(),()=>status('Kein Zugriff. Bitte die Firestore-Regeln prüfen.'));abgleich()});
 addEventListener('online',abgleich);document.addEventListener('visibilitychange',()=>{if(!document.hidden)abgleich()});setInterval(()=>{if(meta().dirty)abgleich()},15000);
-const fehler={'auth/email-already-in-use':'Diese E-Mail hat schon ein Konto. Bitte anmelden.','auth/invalid-email':'Die E-Mail-Adresse ist ungültig.','auth/weak-password':'Das Passwort braucht mindestens 6 Zeichen.','auth/invalid-credential':'E-Mail oder Passwort ist falsch.','auth/invalid-login-credentials':'E-Mail oder Passwort ist falsch.','auth/missing-password':'Bitte ein Passwort eingeben.','auth/network-request-failed':'Keine Internetverbindung.'};
-const mach=async(f,ok)=>{status('Bitte warten …');try{await f($('kmail').value.trim(),$('kpw').value);$('kpw').value='';if(ok)status(ok)}catch(e){status(fehler[e.code]||'Das hat nicht geklappt ('+(e.code||e.message)+').')}};
+const fehler={'auth/email-already-in-use':'Dieser Benutzername ist schon vergeben.','auth/invalid-email':'Der Benutzername ist ungültig.','auth/weak-password':'Das Passwort braucht mindestens 6 Zeichen.','auth/invalid-credential':'Benutzername oder Passwort ist falsch.','auth/invalid-login-credentials':'Benutzername oder Passwort ist falsch.','auth/missing-password':'Bitte ein Passwort eingeben.','auth/network-request-failed':'Keine Internetverbindung.'};
+// Firebase verlangt eine E-Mail-Form: aus dem Benutzernamen wird intern eine Adresse. Alte E-Mail-Konten gehen weiter.
+const ENDE='@auftraegeapp.firebaseapp.com';
+const adresse=n=>n.includes('@')?n:/^[a-z0-9._-]{3,20}$/.test(n)&&!/^\.|\.$|\.\./.test(n)?n+ENDE:null;
+const mach=async(f,ok)=>{const a=adresse($('kmail').value.trim().toLowerCase());if(!a)return status('Benutzername: 3 bis 20 Zeichen, nur Buchstaben ohne Umlaute, Zahlen, Punkt, _ oder -.');
+status('Bitte warten …');try{await f(a,$('kpw').value);$('kpw').value='';if(ok)status(ok)}catch(e){status(fehler[e.code]||'Das hat nicht geklappt ('+(e.code||e.message)+').')}};
 $('kan').onclick=()=>mach((m,p)=>auth.signInWithEmailAndPassword(m,p));
 $('kneu').onclick=()=>mach((m,p)=>auth.createUserWithEmailAndPassword(m,p));
-$('kvergessen').onclick=()=>mach(m=>auth.sendPasswordResetEmail(m),'Falls es das Konto gibt, kommt gleich eine E-Mail.');
+$('kvergessen').onclick=()=>$('kmail').value.includes('@')?mach(m=>auth.sendPasswordResetEmail(m),'Falls es das Konto gibt, kommt gleich eine E-Mail.'):status('Bei einem Benutzernamen kann das Passwort nicht zurückgesetzt werden.');
 $('kab').onclick=()=>auth.signOut();
 })();
