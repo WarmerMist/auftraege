@@ -45,6 +45,7 @@ body:not(.gesperrt)>#tor{display:none}
 #tor{max-width:26rem;margin:0 auto;padding:1rem}
 #tor input,#tor button{margin-top:.5rem}
 #vsec.auf>:not(h2):not(#vtabs):not(#aliste){display:none!important}
+details:has(#um){display:none}
 </style>
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -56,7 +57,7 @@ const fa=()=>firebase.app(APP).auth(),fs=()=>firebase.app(APP).firestore();</scr
 <div id="tor"><section>
 <h1>Aufträge</h1>
 <p>Melde dich an oder erstelle ein Konto, um die App zu benutzen.</p>
-<p><small>Version 10</small></p>
+<p><small>Version 11</small></p>
 <div id="kliste2"></div>
 <div id="kaus"><input id="kmail" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Benutzername" aria-label="Benutzername">
 <input id="kpw" type="password" autocomplete="current-password" placeholder="Passwort (mind. 6 Zeichen)" aria-label="Passwort">
@@ -84,7 +85,7 @@ const fa=()=>firebase.app(APP).auth(),fs=()=>firebase.app(APP).firestore();</scr
 <input id="uname" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Neuer Benutzername" aria-label="Neuer Benutzername">
 <input id="upw" type="password" autocomplete="new-password" placeholder="Passwort (mind. 6 Zeichen)" aria-label="Neues Passwort">
 <button id="ugo" type="button">Benutzernamen holen</button></div><button id="kab" type="button" class="leise">Abmelden</button></div>
-<p id="kstat"></p><h2>Einstellungen</h2><div class="mut">Insgesamt verdient</div><div class="big" id="gesamt"></div><div class="mut">Durchschnitt pro Tag</div><div class="big" id="schnitt"></div><p class="mut">Wohin geht das Geld?</p><div id="wohin"></div>
+<p id="kstat"></p><h2>Einstellungen</h2><div class="mut">Insgesamt verdient</div><div class="big" id="gesamt"></div><div class="mut">Durchschnitt pro Tag</div><div class="big" id="schnitt"></div><div id="wohin" hidden></div>
 <p class="mut">Stand mitnehmen</p>
 <input type="file" id="datei" accept=".txt,.json" aria-label="Datei laden" onchange="this.files[0]&&this.files[0].text().then(t=>document.getElementById('code').value=t)">
 <textarea id="code" rows="3" style="width:100%;font:inherit" aria-label="Sicherungscode" placeholder="Code hier einfügen zum Importieren"></textarea>
@@ -97,7 +98,7 @@ const fa=()=>firebase.app(APP).auth(),fs=()=>firebase.app(APP).firestore();</scr
 <div class="mut">Dein Guthaben</div>
 <div class="big" id="geld"></div>
 <p id="offen" hidden style="font-weight:700"></p>
-<div class="mut">Im Ziel-Topf</div><div class="big" id="spar"></div>
+<div class="mut" hidden>Im Ziel-Topf</div><div class="big" id="spar" hidden></div>
 <div id="zielText" class="mut"></div>
 <progress id="balken" max="1" value="0"></progress>
 <input id="gz" placeholder="Grund fürs Einlösen (optional)" aria-label="Grund fürs Einlösen" hidden>
@@ -110,9 +111,9 @@ const fa=()=>firebase.app(APP).auth(),fs=()=>firebase.app(APP).firestore();</scr
 <details name="geldaktion"><summary>Geld abziehen</summary>
 <input id="grund" placeholder="Grund fürs Abziehen (optional)" aria-label="Grund fürs Abziehen">
 <div class="reihe"><input id="ab" inputmode="decimal" placeholder="Betrag in €" aria-label="Betrag abziehen"><button class="leise" id="abBtn">Abziehen</button></div>
-<button class="leise" id="abZiel" style="width:100%;margin-top:.5rem">Vom Ziel-Topf abziehen</button>
+<button class="leise" id="abZiel" hidden style="width:100%;margin-top:.5rem">Vom Ziel-Topf abziehen</button>
 </details>
-<details name="geldaktion"><summary>Ins Ziel verschieben</summary>
+<details name="geldaktion"><summary hidden>Ins Ziel verschieben</summary>
 <div class="reihe" style="margin-top:.5rem"><input id="um" inputmode="decimal" placeholder="Betrag in €" aria-label="Betrag ins Ziel verschieben"><button class="leise" id="umBtn">Ins Ziel verschieben</button></div>
 </details>
 <div id="meldung" role="status"></div>
@@ -123,7 +124,7 @@ const fa=()=>firebase.app(APP).auth(),fs=()=>firebase.app(APP).firestore();</scr
 <p id="live"></p>
 <div id="knoepfe"><div class="reihe"><button class="leise" id="pause"></button><button id="ende">Aufgabe beenden</button></div></div>
 <div id="tg" hidden><input id="trink" inputmode="decimal" placeholder="Trinkgeld in € (optional)" aria-label="Trinkgeld in Euro"><div class="reihe"><button class="leise" id="zurueck">Zurück</button><button id="extra" type="button" class="leise" hidden></button>
-<button id="gut">Geld gutschreiben</button></div></div>
+<button id="gutbar" type="button" class="leise">Bar bezahlt</button><button id="gut">Aufs Konto</button></div></div>
 </section>
 <section id="nsec">
 <h2>Neuer Auftrag</h2><p id="nmeld" role="status"></p>
@@ -225,14 +226,14 @@ function tick(){const a=s.aktiv;if(!a)return;$('zeit').textContent=dauer(ms());$
 $('extra').hidden=!a.fertig||!mehr();$('extra').textContent=a.extra?'✓ +'+euro(mehr())+' wird mitgezählt':'+'+euro(mehr())+' mitzählen';$('extra').className=a.extra?'':'leise';
 const ueber=!!((a.maxMin&&ms()>a.maxMin*60000)||(a.maxGeld&&verdient()>a.maxGeld));$('laeuft').classList.toggle('ueber',ueber);
 if(ueber&&!a.alarm&&ton()){a.alarm=true;speichern()}}
-function zeigen(){
+function zeigen(){if(s.spar){s.geld+=s.spar;s.spar=0}
 const namen=[...(s.personen||[]),...s.auftraege.map(a=>a.person),s.aktiv?.person,...s.verlauf.map(v=>v.w??((v.t||v).match(/ für (.+?): \d\d:/)||[])[1])];
 const alle=[...new Set(['Mama','Papa','JoJo',...namen.filter(Boolean).sort((a,b)=>a.localeCompare(b,'de'))])];
 $('personen').replaceChildren(...alle.map(n=>{const o=el('option','');o.value=n;return o}));
 $('chips').replaceChildren(...alle.map(n=>{const b=el('button',n);b.className='leise';b.onclick=()=>$('person').value=n;return b}));
 const jeder=el('button','Alle anzeigen');jeder.className='leise';jeder.onclick=()=>{wahl.clear();zeigen()};
 $('haken').replaceChildren(jeder,...alle.map(n=>{const l=el('label',''),h=el('input','');h.type='checkbox';h.checked=wahl.has(n);h.style.cssText='width:auto;margin:0 .5rem 0 0';h.onchange=()=>{h.checked?wahl.add(n):wahl.delete(n);zeigen()};l.style.cssText='display:block;padding:.4rem 0';l.append(h,n);return l}));
-$('einloesen').hidden=!s.ziel||(s.spar||0)<s.ziel;$('einloesen').textContent='Ziel einlösen (−'+euro(s.ziel)+')';
+$('einloesen').hidden=!s.ziel||s.geld<s.ziel;$('einloesen').textContent='Ziel einlösen (−'+euro(s.ziel)+')';
 $('zoeffnen').hidden=!s.link;
 if(document.activeElement!==$('zlink'))$('zlink').value=s.link||'';
 if(typeof s.gesamt!=='number')s.gesamt=s.geld+s.verlauf.reduce((sum,v)=>{const t=v.t||v,m=t.startsWith('Abgezogen: ')&&t.match(/([\d.]+,\d\d)/);return sum+(m?cent(m[1]):0)},0);
@@ -248,8 +249,8 @@ $('geld').textContent=euro(s.geld);$('geld').style.color=s.geld<0?'#e5484d':'';
 const rech=s.verlauf.filter(v=>v.d&&!v.p).map(v=>({d:v.d,m:(v.t||'').match(/^.*?: \d+:\d\d:\d\d = \+([\d.]+,\d\d)/)})).filter(x=>x.m);
 const summe=rech.reduce((n,x)=>n+betrag(x.m.input),0),spaet=rech.filter(x=>zuAlt(x.d)).length;
 $('offen').hidden=!rech.length;$('offen').textContent='Noch nicht bezahlt: '+euro(summe)+(spaet?' ('+spaet+' älter als 14 Tage)':'');$('offen').style.color=spaet?'#e5484d':'';
-$('balken').value=s.ziel?Math.min(1,(s.spar||0)/s.ziel):0;
-$('zielText').textContent=!s.ziel?'Noch kein Ziel gesetzt.':(s.spar||0)>=s.ziel?'Ziel erreicht: '+euro(s.ziel):'Noch '+euro(s.ziel-(s.spar||0))+' bis '+euro(s.ziel);
+$('balken').value=s.ziel?Math.max(0,Math.min(1,s.geld/s.ziel)):0;
+$('zielText').textContent=!s.ziel?'Noch kein Ziel gesetzt.':s.geld>=s.ziel?'Ziel erreicht: '+euro(s.ziel):'Noch '+euro(s.ziel-s.geld)+' bis '+euro(s.ziel);
 $('laeuft').hidden=!s.aktiv;
 if(s.aktiv){$('knoepfe').hidden=!!s.aktiv.fertig;$('tg').hidden=!s.aktiv.fertig;$('lName').textContent=titel(s.aktiv)+' ('+euro(s.aktiv.lohn)+' pro Stunde)';$('pause').textContent=s.aktiv.start?'Pause':'Weiter';tick()}
 $('liste').replaceChildren(...s.auftraege.map((a,i)=>{
@@ -279,10 +280,11 @@ $('pause').onclick=()=>{const a=s.aktiv;if(a.start){a.summe=ms();a.start=0}else 
 $('ende').onclick=()=>{const a=s.aktiv;a.summe=ms();a.start=0;a.fertig=true;a.ende=Date.now();sag('');speichern()};
 $('zurueck').onclick=()=>{s.aktiv.fertig=false;s.aktiv.extra=false;speichern()};
 $('extra').onclick=()=>{s.aktiv.extra=!s.aktiv.extra;speichern()};
-$('gut').onclick=()=>{const w=$('trink').value.trim(),t=cent(w);if(w&&!t&&!/^0([.,]0*)?\s*€?$/.test(w))return sag('Bitte das Trinkgeld als Zahl eingeben, z. B. 2,50.');const plus=s.aktiv.extra?mehr():0,c=basis()+plus,vorher=s.spar||0,insZiel=!!(s.wohin&&s.wohin[s.aktiv.person||'']);const grp=!!(s.aktiv.auftraggeber&&window.meldeErledigt);if(!grp){if(insZiel)s.spar=vorher+c+t;else s.geld+=c+t}s.gesamt+=c+t;if(!grp&&s.ziel&&vorher<s.ziel&&(s.spar||0)>=s.ziel)feuerwerk();const gid=grp?meldeErledigt(s.aktiv,c+t):'';log(titel(s.aktiv)+': '+dauer(ms())+' = +'+euro(c)+(t?' und '+euro(t)+' Trinkgeld':'')+(plus?' (davon '+euro(plus)+' über dem Limit)':'')+(insZiel&&!grp?' (ins Ziel)':''),s.aktiv.ende,s.aktiv.person);if(gid)s.verlauf[0].gid=gid;sag(grp?euro(c+t)+' erfasst. Gutschrift bei Überweisung.':euro(c+t)+' gutgeschrieben.');s.aktiv=null;$('trink').value='';speichern()};
+const gutschreiben=bar=>{const w=$('trink').value.trim(),t=cent(w);if(w&&!t&&!/^0([.,]0*)?\s*€?$/.test(w))return sag('Bitte das Trinkgeld als Zahl eingeben, z. B. 2,50.');const plus=s.aktiv.extra?mehr():0,c=basis()+plus,vorher=s.geld;const grp=!!(s.aktiv.auftraggeber&&window.meldeErledigt);if(!grp&&!bar)s.geld+=c+t;s.gesamt+=c+t;if(!grp&&s.ziel&&vorher<s.ziel&&s.geld>=s.ziel)feuerwerk();const gid=grp?meldeErledigt(s.aktiv,c+t):'';log(titel(s.aktiv)+': '+dauer(ms())+' = +'+euro(c)+(t?' und '+euro(t)+' Trinkgeld':'')+(plus?' (davon '+euro(plus)+' über dem Limit)':'')+(bar&&!grp?' (bar bezahlt)':''),s.aktiv.ende,s.aktiv.person);if(gid)s.verlauf[0].gid=gid;else if(bar)s.verlauf[0].p=true;sag(grp?euro(c+t)+' erfasst. Gutschrift bei Überweisung.':euro(c+t)+(bar?' bar bezahlt.':' gutgeschrieben.'));s.aktiv=null;$('trink').value='';speichern()};
 $('zielBtn').onclick=()=>{const c=cent($('ziel').value);let l=$('zlink').value.trim();if(l&&!/^https?:\/\//i.test(l))l='https://'+l;
 if(!c&&!(l&&s.ziel))return sag('Bitte einen Zielbetrag eingeben.');if(c){s.ziel=c;s.link=l}else s.link=l;$('ziel').value='';sag('');speichern()};
-$('einloesen').onclick=()=>{const c=s.ziel;if(!c||(s.spar||0)<c)return;s.spar-=c;s.ziel=0;s.link='';log('Abgezogen: Ziel −'+euro(c)+mitGrund('gz'));sag('Ziel eingelöst, '+euro(c)+' abgezogen.');speichern()};
+$('gut').onclick=()=>gutschreiben(false);$('gutbar').onclick=()=>gutschreiben(true);
+$('einloesen').onclick=()=>{const c=s.ziel;if(!c||s.geld<c)return;s.geld-=c;s.ziel=0;s.link='';log('Abgezogen: Ziel −'+euro(c)+mitGrund('gz'));sag('Ziel eingelöst, '+euro(c)+' abgezogen.');speichern()};
 const abziehen=vomZiel=>{const c=cent($('ab').value);if(!c)return sag('Bitte einen Betrag eingeben.');if(vomZiel)s.spar=(s.spar||0)-c;else s.geld-=c;log('Abgezogen: −'+euro(c)+(vomZiel?' (vom Ziel)':'')+mitGrund('grund'));$('ab').value='';sag(euro(c)+' abgezogen.');speichern()};
 $('abBtn').onclick=()=>abziehen(false);$('abZiel').onclick=()=>abziehen(true);
 setInterval(tick,500);zeigen();
@@ -418,7 +420,7 @@ const zeit=d=>new Date(d).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'s
 // Zahlungsfrist: 14 Tage nach Erledigung
 const rest=d=>{const n=Math.ceil((d+14*864e5-Date.now())/864e5);return n>0?'noch '+n+(n===1?' Tag':' Tage')+' Zeit':'Frist abgelaufen'};
 let ansicht='er';const eingaben={};
-function reiter(){const g=an()&&!!s.gruppe&&!!ich();if(!g)ansicht='er';auf=ansicht!=='er';$('trink').hidden=!!(s.aktiv&&s.aktiv.auftraggeber);
+function reiter(){const g=an()&&!!s.gruppe&&!!ich();if(!g)ansicht='er';auf=ansicht!=='er';$('trink').hidden=$('gutbar').hidden=!!(s.aktiv&&s.aktiv.auftraggeber);$('gut').textContent=$('gutbar').hidden?'Abschließen':'Aufs Konto';
 $('vtabs').hidden=!g;$('aliste').hidden=!auf;$('vsec').classList.toggle('auf',auf);for(const[id,a]of[['ter','er'],['tauf','auf'],['ttr','tr']])$(id).className=ansicht===a?'':'leise';
 const eintrag=(titel,zeile)=>{const li=el('li',titel);li.append(el('br',''),el('small',zeile));return li};
 if(ansicht==='auf'){$('aliste').replaceChildren(...meine.map(x=>{const li=eintrag(x.name,'Erledigt von '+gross(x.von)+' · '+euro(x.betrag+(x.trinkgeld||0))+' · '+zeit(x.d));zahlknoepfe(li,x);return li}));if(!meine.length)$('aliste').append(el('li','Noch keiner deiner Aufträge wurde erledigt.'))}
