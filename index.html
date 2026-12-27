@@ -44,7 +44,7 @@ body.gesperrt>:not(#tor){display:none!important}
 body:not(.gesperrt)>#tor{display:none}
 #tor{max-width:26rem;margin:0 auto;padding:1rem}
 #tor input,#tor button{margin-top:.5rem}
-#vsec.auf>:not(h2):not(#vtabs):not(#aliste){display:none!important}
+#vsec.auf>:not(h2):not(#vtabs):not(#aliste):not(.vnav){display:none!important}
 details:has(#um){display:none}
 #th{display:none}
 main.tr #vsec>h2:not(#th),main.tr #vtabs{display:none}
@@ -54,6 +54,9 @@ nav button{min-width:0;padding-left:.15rem;padding-right:.15rem;font-size:.75rem
 #tTrans{flex:1.3}
 #tTrans{position:relative}
 #tTrans[data-offen="1"]::after{content:"!";position:absolute;top:-.45rem;right:-.2rem;width:1.15rem;height:1.15rem;line-height:1.15rem;border-radius:50%;background:#e5484d;color:#fff;font-weight:800;text-align:center}
+#zuv{display:none}
+main.tr #zuv{display:block}
+main.tr #zurt{display:none}
 </style>
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -65,7 +68,7 @@ const fa=()=>firebase.app(APP).auth(),fs=()=>firebase.app(APP).firestore();</scr
 <div id="tor"><section>
 <h1>Aufträge</h1>
 <p>Melde dich an oder erstelle ein Konto, um die App zu benutzen.</p>
-<p><small>Version 14</small></p>
+<p><small>Version 15</small></p>
 <div id="kliste2"></div>
 <div id="kaus"><input id="kmail" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Benutzername" aria-label="Benutzername">
 <input id="kpw" type="password" autocomplete="current-password" placeholder="Passwort (mind. 6 Zeichen)" aria-label="Passwort">
@@ -152,7 +155,7 @@ const fa=()=>firebase.app(APP).auth(),fs=()=>firebase.app(APP).firestore();</scr
 <button id="neu">Auftrag einstellen</button>
 </section>
 <section><h2>Offene Aufträge</h2><ul id="liste"></ul><p id="ghinweis" hidden>Tritt unter ⚙️ einer Gruppe bei.</p><ul id="gliste" hidden></ul><p id="gmeld2"></p><div id="undo" hidden style="margin-top:.6rem"><span id="utext"></span> <button type="button" class="leise" id="uknopf">Rückgängig</button></div></section>
-<section id="vsec"><h2 id="th">Transaktionen</h2><div id="vtabs" class="reihe" hidden><button type="button" id="ter">Erledigt</button><button type="button" id="tauf" class="leise">Aufgegeben</button><button type="button" id="ttr" hidden>Transaktionen</button></div><ul id="aliste" hidden></ul><h2>Verlauf</h2><select id="sort" aria-label="Verlauf sortieren" style="width:100%;font:inherit;padding:.6rem;border-radius:8px;background:var(--bg);color:var(--ink);border:1px solid var(--line)"><option value="neu">Zuletzt gemacht</option><option value="offen">Noch nicht bezahlt zuerst</option></select>
+<section id="vsec"><h2 id="th">Transaktionen</h2><button type="button" id="zurt" class="leise vnav" hidden style="width:100%;margin-bottom:.5rem">← Transaktionen</button><button type="button" id="zuv" class="leise vnav" style="width:100%;margin-bottom:.5rem">Verlauf ansehen →</button><div id="vtabs" class="reihe" hidden><button type="button" id="ter">Erledigt</button><button type="button" id="tauf" class="leise">Aufgegeben</button><button type="button" id="ttr" hidden>Transaktionen</button></div><ul id="aliste" hidden></ul><h2>Verlauf</h2><select id="sort" aria-label="Verlauf sortieren" style="width:100%;font:inherit;padding:.6rem;border-radius:8px;background:var(--bg);color:var(--ink);border:1px solid var(--line)"><option value="neu">Zuletzt gemacht</option><option value="offen">Noch nicht bezahlt zuerst</option></select>
 <details style="margin:.6rem 0"><summary style="cursor:pointer;color:var(--acc);font-weight:600">Personen auswählen</summary><div id="haken"></div></details><div id="sammel"></div><ul id="verlauf"></ul></section>
 
 </main>
@@ -325,8 +328,8 @@ function setze(n,t=''){stufe=n;$('loesch').textContent=stufen[n];$('abbr').hidde
 $('abbr').onclick=()=>setze(0);
 $('loesch').onclick=()=>{if(stufe<3)return setze(stufe+1,'Guthaben, Ziel, Aufträge und Verlauf werden gelöscht (wenn du angemeldet bist, auch im Konto). Das kann man nicht rückgängig machen.');
 s={geld:0,ziel:0,auftraege:[],aktiv:null,verlauf:[],gesamt:0};wahl.clear();$('code').value='';sag('');speichern();setze(0,'Alles wurde gelöscht.')};
-function tab(v){if(!$('einst').hidden)$('zahn').click();const c=document.querySelector('main').classList;c.toggle('vl',v==='verlauf'||v==='trans');c.toggle('tr',v==='trans');window.ansichtSetzen&&ansichtSetzen(v);c.toggle('neu',v==='neu');for(const [id,n] of [['tStart','start'],['tNeu','neu'],['tVerlauf','verlauf'],['tTrans','trans']])$(id).className=n===v?'':'leise';sag('');scrollTo(0,0)}
-$('tStart').onclick=()=>tab('start');$('tNeu').onclick=()=>tab('neu');$('tVerlauf').onclick=()=>tab('verlauf');$('tTrans').onclick=()=>tab('trans');
+function tab(v){if(!$('einst').hidden)$('zahn').click();const c=document.querySelector('main').classList;c.toggle('vl',v==='verlauf'||v==='trans');c.toggle('tr',v==='trans');window.ansichtSetzen&&ansichtSetzen(v);c.toggle('neu',v==='neu');for(const [id,n] of [['tStart','start'],['tNeu','neu'],['tVerlauf','verlauf'],['tTrans','trans']])$(id).className=n===v?'':'leise';if(v==='verlauf'&&$('tVerlauf').hidden)$('tTrans').className='';sag('');scrollTo(0,0)}
+$('tStart').onclick=()=>tab('start');$('tNeu').onclick=()=>tab('neu');$('tVerlauf').onclick=()=>tab('verlauf');$('tTrans').onclick=()=>tab('trans');$('zuv').onclick=()=>tab('verlauf');$('zurt').onclick=()=>tab('trans');
 $('zoeffnen').onclick=()=>{if(!s.link)return sag('Noch kein Link gespeichert. Füg ihn oben ins Link-Feld ein.');window.open(s.link,'_blank','noopener')};
 $('umBtn').onclick=()=>{const minus=s.geld<0,c=cent($('um').value)||(minus&&!$('um').value.trim()?-s.geld:0),vorher=s.spar||0;if(!c||c>Math.abs(s.geld))return sag('Bitte einen Betrag bis zur Höhe deines Guthabens oder Minus eingeben.');const x=minus?-c:c;s.geld-=x;s.spar=vorher+x;$('um').value='';sag(euro(x)+' ins Ziel verschoben.');if(s.ziel&&vorher<s.ziel&&s.spar>=s.ziel)feuerwerk();speichern()};
 $('exp').onclick=()=>{$('code').value=JSON.stringify(s);$('code').select();$('imeld').textContent='Kopiere den ganzen Code.'};
@@ -430,7 +433,7 @@ const zeit=d=>new Date(d).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'s
 const rest=d=>{const n=Math.ceil((d+14*864e5-Date.now())/864e5);return n>0?'noch '+n+(n===1?' Tag':' Tage')+' Zeit':'Frist abgelaufen'};
 let ansicht='er';const eingaben={};
 window.ansichtSetzen=v=>{if(v==='trans')ansicht='tr';else if(ansicht==='tr')ansicht='er';reiter()};
-function reiter(){const g=an()&&!!s.gruppe&&!!ich();$('tTrans').hidden=!g;$('tTrans').dataset.offen=[...meine,...letzte.map(d=>d.data())].some(x=>x.status==='offen'||x.status==='bar')?'1':'';if(!g){ansicht='er';if(document.querySelector('main').classList.contains('tr'))tab('start')}auf=ansicht!=='er';$('trink').hidden=$('gutbar').hidden=!!(s.aktiv&&s.aktiv.auftraggeber);$('gut').textContent=$('gutbar').hidden?'Abschließen':'Aufs Konto';
+function reiter(){const g=an()&&!!s.gruppe&&!!ich();$('tTrans').hidden=!g;$('tVerlauf').hidden=g;$('zurt').hidden=!g;if(g&&document.querySelector('main').classList.contains('vl'))$('tTrans').className='';$('tTrans').dataset.offen=[...meine,...letzte.map(d=>d.data())].some(x=>x.status==='offen'||x.status==='bar')?'1':'';if(!g){ansicht='er';if(document.querySelector('main').classList.contains('tr'))tab('start')}auf=ansicht!=='er';$('trink').hidden=$('gutbar').hidden=!!(s.aktiv&&s.aktiv.auftraggeber);$('gut').textContent=$('gutbar').hidden?'Abschließen':'Aufs Konto';
 $('vtabs').hidden=!g;$('aliste').hidden=!auf;$('vsec').classList.toggle('auf',auf);for(const[id,a]of[['ter','er'],['tauf','auf'],['ttr','tr']])$(id).className=ansicht===a?'':'leise';
 const eintrag=(titel,zeile)=>{const li=el('li',titel);li.append(el('br',''),el('small',zeile));return li};
 if(ansicht==='auf'){$('aliste').replaceChildren(...meine.map(x=>{const li=eintrag(x.name,'Erledigt von '+gross(x.von)+' · '+euro(x.betrag+(x.trinkgeld||0))+' · '+zeit(x.d));zahlknoepfe(li,x);return li}));if(!meine.length)$('aliste').append(el('li','Noch keiner deiner Aufträge wurde erledigt.'))}
