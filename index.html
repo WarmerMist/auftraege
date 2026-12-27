@@ -56,7 +56,7 @@ const fa=()=>firebase.app(APP).auth(),fs=()=>firebase.app(APP).firestore();</scr
 <div id="tor"><section>
 <h1>Aufträge</h1>
 <p>Melde dich an oder erstelle ein Konto, um die App zu benutzen.</p>
-<p><small>Version 9</small></p>
+<p><small>Version 10</small></p>
 <div id="kliste2"></div>
 <div id="kaus"><input id="kmail" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Benutzername" aria-label="Benutzername">
 <input id="kpw" type="password" autocomplete="current-password" placeholder="Passwort (mind. 6 Zeichen)" aria-label="Passwort">
@@ -445,7 +445,7 @@ $('liste').hidden=g;$('gliste').hidden=!drin;$('ghinweis').hidden=!g||drin;
 const k=drin?auth.currentUser.uid+'/'+s.gruppe:'';reiter();if(k===key)return;key=k;if(stopp)stopp();if(stopp2)stopp2();if(stopp3)stopp3();stopp=stopp2=stopp3=null;jobs=[];meine=[];gemacht={};letzte=[];reiter();$('gliste').replaceChildren();melde('');
 if(k)stopp2=gr(s.gruppe).collection('erledigt').where('auftraggeber','==',auth.currentUser.uid).onSnapshot(q=>{meine=q.docs.map(d=>({...d.data(),id:d.id})).sort((a,b)=>b.d-a.d);reiter()},()=>melde('Kein Zugriff. Sind die neuen Regeln veröffentlicht?'));
 if(k)stopp3=gr(s.gruppe).collection('erledigt').where('macher','==',auth.currentUser.uid).onSnapshot(q=>{letzte=q.docs;gemacht=Object.fromEntries(q.docs.map(d=>[s.gruppe+'/'+d.id,d.data().status]));zeigen()},()=>{});
-if(k)stopp=gr(s.gruppe).collection('auftraege').onSnapshot(q=>{jobs=q.docs.map(d=>({...d.data(),id:d.id}));liste()},()=>{key='';melde('Kein Zugriff auf die Gruppe. Regeln und Internet prüfen.')})}
+if(k)stopp=gr(s.gruppe).collection('auftraege').onSnapshot(q=>{jobs=q.docs.map(d=>({...d.data(),id:d.id}));liste()},e=>melde('Kein Zugriff auf die Gruppe ('+(e&&e.code||'unbekannt')+'). Regeln prüfen oder Gruppe verlassen und neu beitreten.'))}
 const alt=zeigen;window.zeigen=()=>{alt();gruppe();eingang()};
 auth.onAuthStateChanged(()=>zeigen());
 $('mein').onchange=()=>{s.modus='einzel';speichern()};$('mgr').onchange=()=>{s.modus='gruppe';speichern()};
