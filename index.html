@@ -49,10 +49,14 @@ body:not(.gesperrt)>#tor{display:none}
 <link rel="apple-touch-icon" href="icon-192.png">
 </head>
 <body class="gesperrt">
+<script>// Jedes Konto hat seinen eigenen Platz auf dem Gerät
+const SLOT=(()=>{try{return localStorage.getItem('auftrag_slot')||''}catch(e){return ''}})(),APP=SLOT||'[DEFAULT]';
+const fa=()=>firebase.app(APP).auth(),fs=()=>firebase.app(APP).firestore();</script>
 <div id="tor"><section>
 <h1>Aufträge</h1>
 <p>Melde dich an oder erstelle ein Konto, um die App zu benutzen.</p>
-<p><small>Version 5</small></p>
+<p><small>Version 6</small></p>
+<div id="kliste2"></div>
 <div id="kaus"><input id="kmail" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Benutzername" aria-label="Benutzername">
 <input id="kpw" type="password" autocomplete="current-password" placeholder="Passwort (mind. 6 Zeichen)" aria-label="Passwort">
 <div class="reihe"><button id="kan" type="button">Anmelden</button><button id="kneu" type="button" class="leise">Registrieren</button></div>
@@ -71,6 +75,8 @@ body:not(.gesperrt)>#tor{display:none}
 <div id="gform" hidden><input id="gn" autocapitalize="none" placeholder="Gruppenname" aria-label="Gruppenname"><input id="gp" type="password" autocomplete="off" placeholder="Gruppenpasswort" aria-label="Gruppenpasswort">
 <div class="reihe"><button type="button" id="gbei">Beitreten</button><button type="button" id="gneu" class="leise">Gruppe erstellen</button></div></div>
 <button type="button" id="graus" class="leise" hidden>Gruppe verlassen</button><p id="gmeld"></p></div>
+<h2>Konten auf diesem Gerät</h2><div id="kliste"></div>
+<button type="button" class="leise" id="kplus">Weiteres Konto hinzufügen</button>
 <h2>Konto</h2>
 <div id="kein" hidden><p id="kwer"></p>
 <div id="kum" hidden><p><b>Benutzernamen holen</b><br><small>Dein Stand wird übernommen. Danach meldest du dich mit dem Namen an.</small></p>
@@ -143,7 +149,7 @@ body:not(.gesperrt)>#tor{display:none}
 <script>
 const $=i=>document.getElementById(i);
 let s={geld:0,ziel:0,auftraege:[],aktiv:null,verlauf:[]};
-try{Object.assign(s,JSON.parse(localStorage.getItem('auftrag')||'{}'))}catch(e){}
+try{Object.assign(s,JSON.parse(localStorage.getItem('auftrag'+SLOT)||'{}'))}catch(e){}
 const euro=c=>(c/100).toLocaleString('de-DE',{style:'currency',currency:'EUR'});
 const cent=t=>{t=t.trim().replace('€','').trim();if(t.includes(','))t=t.replace(/\./g,'').replace(',','.');const n=Math.round(Number(t)*100);return n>0?n:0};
 const ms=()=>s.aktiv?s.aktiv.summe+(s.aktiv.start?Date.now()-s.aktiv.start:0):0;
@@ -167,7 +173,7 @@ if(t<3500||p.length)requestAnimationFrame(bild);else c.remove()}
 requestAnimationFrame(bild)}
 const wahl=new Set();
 function betrag(t){const c=x=>x?Math.round(parseFloat(x.replace(/\./g,'').replace(',','.'))*100):0,m=(t||'').match(/ = \+([\d.]+,\d\d)(?:\s€ und ([\d.]+,\d\d)\s€ Trinkgeld)?/);return m?c(m[1])+c(m[2]):0}
-function absender(){try{const e=firebase.auth().currentUser.email;if(e.endsWith('@auftraegeapp.firebaseapp.com'))return e[0].toUpperCase()+e.slice(1,e.indexOf('@'))}catch(x){}return 'Fred'}
+function absender(){try{const e=fa().currentUser.email;if(e.endsWith('@auftraegeapp.firebaseapp.com'))return e[0].toUpperCase()+e.slice(1,e.indexOf('@'))}catch(x){}return 'Fred'}
 function zuAlt(d){const f=new Date(d);f.setDate(f.getDate()+14);return Date.now()>f.getTime()}
 // Alle offenen Posten je Person zu einer Rechnung zusammenfassen
 function sammelrechnungen(verlauf){const p={};for(const v of verlauf){if(v.p||!v.d)continue;const m=(v.t||'').match(/^(.*?): \d+:\d\d:\d\d = \+([\d.]+,\d\d)/);if(!m)continue;
@@ -209,7 +215,7 @@ if(art==='offen')l.sort((a,b)=>offen(b[0])-offen(a[0]));
 return l.filter(([v])=>!wahl.size||wahl.has(v.w??(text(v).match(/ für (.+?): \d\d:/)||[])[1]))}
 $('sort').onchange=()=>zeigen();
 function el(tag,text){const e=document.createElement(tag);e.textContent=text;return e}
-function speichern(){try{localStorage.setItem('auftrag',JSON.stringify(s))}catch(e){sag('Speichern geht hier nicht.')}zeigen();window.geaendert&&window.geaendert()}
+function speichern(){try{localStorage.setItem('auftrag'+SLOT,JSON.stringify(s))}catch(e){sag('Speichern geht hier nicht.')}zeigen();window.geaendert&&window.geaendert()}
 let ac=null;
 function wecken(){try{ac=ac||new AudioContext();ac.resume()}catch(e){}}
 document.addEventListener('pointerdown',wecken);
@@ -295,10 +301,10 @@ let geloescht=null,uzeit;
 function merkeGeloescht(a,i){geloescht={a,i};$('utext').textContent='„'+a.name+'“ gelöscht.';$('undo').hidden=false;clearTimeout(uzeit);uzeit=setTimeout(()=>{$('undo').hidden=true;geloescht=null},10000)}
 $('uknopf').onclick=()=>{if(!geloescht)return;s.auftraege.splice(geloescht.i,0,geloescht.a);geloescht=null;$('undo').hidden=true;speichern()};
 // einmalig den Stand aus einem früheren Account auf dieses Gerät holen
-(async()=>{try{if(localStorage.getItem('auftrag'))return;
+(async()=>{try{if(localStorage.getItem('auftrag'+SLOT))return;
 const db=await claude.use('db'),u=await claude.use('user'),uid=u&&await u.id();if(!db||!uid)return;
 const l=JSON.parse(localStorage.getItem('auftrag_login')||'null'),docs=(await db.collection('data/users/'+uid).get()).docs;
-const d=docs.find(x=>l&&x.id==='k_'+l.id)||docs[0];if(!d||localStorage.getItem('auftrag'))return;
+const d=docs.find(x=>l&&x.id==='k_'+l.id)||docs[0];if(!d||localStorage.getItem('auftrag'+SLOT))return;
 Object.assign(s,JSON.parse(d.data().stand));speichern()}catch(e){}})();
 $('zahn').onclick=()=>{const e=$('einst');e.hidden=!e.hidden;setze(0);document.querySelector('main').classList.toggle('nur',!e.hidden);$('zahn').setAttribute('aria-expanded',!e.hidden)};
 let stufe=0;
@@ -327,11 +333,11 @@ s=n;sicher='';$('code').value='';$('imeld').textContent='Importiert.';speichern(
 (()=>{
 const status=t=>{$('kmeld').textContent=t;$('kstat').textContent=t};
 if(!window.firebase){status('Konto gerade nicht erreichbar. Bitte mit Internet neu öffnen.');return}
-firebase.initializeApp({apiKey:'AIzaSyD7mqDQRToHHQdY4JZ7-mzfTx-f8ggpToU',authDomain:'auftraegeapp.firebaseapp.com',projectId:'auftraegeapp',storageBucket:'auftraegeapp.firebasestorage.app',messagingSenderId:'669402027642',appId:'1:669402027642:web:d500928901c9470d960dc3'});
-const auth=firebase.auth(),db=firebase.firestore(),leer=()=>({geld:0,ziel:0,auftraege:[],aktiv:null,verlauf:[],gesamt:0});
+firebase.initializeApp({apiKey:'AIzaSyD7mqDQRToHHQdY4JZ7-mzfTx-f8ggpToU',authDomain:'auftraegeapp.firebaseapp.com',projectId:'auftraegeapp',storageBucket:'auftraegeapp.firebasestorage.app',messagingSenderId:'669402027642',appId:'1:669402027642:web:d500928901c9470d960dc3'},APP);
+const auth=fa(),db=fs(),leer=()=>({geld:0,ziel:0,auftraege:[],aktiv:null,verlauf:[],gesamt:0});
 let user=null,busy=false,nochmal=false,zaehler=0,stopp=null;
-const meta=()=>{try{return JSON.parse(localStorage.getItem('auftrag_sync'))||{}}catch(e){return {}}};
-const merke=m=>localStorage.setItem('auftrag_sync',JSON.stringify(m));
+const meta=()=>{try{return JSON.parse(localStorage.getItem('auftrag_sync'+SLOT))||{}}catch(e){return {}}};
+const merke=m=>localStorage.setItem('auftrag_sync'+SLOT,JSON.stringify(m));
 async function abgleich(){
 if(!user)return;if(busy){nochmal=true;return}busy=true;nochmal=false;
 const uid=user.uid,n=zaehler,m=meta(),ref=db.collection('staende').doc(uid);
@@ -344,7 +350,7 @@ if(m.dirty){tx.set(ref,{stand:JSON.stringify(s),rev:c.rev+1});return {rev:c.rev+
 return {rev:c.rev}});
 if(user&&user.uid===uid){
 if(localStorage.getItem('auftrag_umzug')!==uid)localStorage.removeItem('auftrag_umzug');
-if(r.nimm){localStorage.setItem('auftrag_backup',JSON.stringify(s));s=Object.assign(leer(),JSON.parse(r.nimm));localStorage.setItem('auftrag',JSON.stringify(s));merke({uid,rev:r.rev});zeigen()}
+if(r.nimm){localStorage.setItem('auftrag_backup',JSON.stringify(s));s=Object.assign(leer(),JSON.parse(r.nimm));localStorage.setItem('auftrag'+SLOT,JSON.stringify(s));merke({uid,rev:r.rev});zeigen()}
 else{const offen=zaehler!==n;merke({uid,rev:r.rev,dirty:offen});if(offen)nochmal=true}
 status('Abgeglichen ✓')}
 }catch(e){status(e.code==='permission-denied'?'Kein Zugriff. Bitte die Firestore-Regeln prüfen.':'Noch nicht abgeglichen. Wird nachgeholt.')}
@@ -381,7 +387,7 @@ $('kab').onclick=()=>auth.signOut();
 // Gruppenmodus
 (()=>{
 if(!(window.firebase&&firebase.auth&&firebase.firestore))return;
-const db=firebase.firestore(),auth=firebase.auth();
+const db=fs(),auth=fa();
 const gross=n=>n.charAt(0).toUpperCase()+n.slice(1);
 const ich=()=>{const e=auth.currentUser&&auth.currentUser.email;return e&&e.endsWith('@auftraegeapp.firebaseapp.com')?e.split('@')[0]:''};
 const an=()=>s.modus==='gruppe',gr=id=>db.collection('gruppen').doc(id);
@@ -425,6 +431,17 @@ window.gruppenauftrag=a=>{if(!an())return false;if(!s.gruppe||!ich()){sag('Tritt
 const{person,...rest}=a;gr(s.gruppe).collection('auftraege').add({...rest,von:ich(),uid:auth.currentUser.uid}).catch(()=>melde('Der Auftrag wurde nicht gespeichert. Bitte erneut einstellen.'));return false||'gesendet'};
 $('neu').addEventListener('click',()=>{if(an())$('person').value=gross(ich())},true);
 zeigen()})();
+</script>
+<script>
+// Zwischen Konten wechseln
+(()=>{
+if(!(window.firebase&&firebase.auth))return;
+const lies=()=>{try{return JSON.parse(localStorage.getItem('auftrag_konten'))||{}}catch(e){return {}}};
+const geh=p=>{localStorage.setItem('auftrag_slot',p);location.reload()};
+function zeige(u){const k=lies();if(u)k[SLOT]=u.email.replace('@auftraegeapp.firebaseapp.com','');else delete k[SLOT];localStorage.setItem('auftrag_konten',JSON.stringify(k));
+for(const id of ['kliste','kliste2'])$(id).replaceChildren(...Object.entries(k).filter(([p])=>id==='kliste'||p!==SLOT).map(([p,n])=>{const b=el('button',p===SLOT?'✓ '+n+' (aktiv)':'Zu '+n+' wechseln');b.type='button';b.className='leise';b.style.cssText='width:100%;margin-top:.4rem';b.disabled=p===SLOT;b.onclick=()=>geh(p);return b}))}
+fa().onAuthStateChanged(zeige);
+$('kplus').onclick=()=>geh('k'+Date.now())})();
 </script>
 </body>
 </html>
