@@ -65,7 +65,7 @@ const fa=()=>firebase.app(APP).auth(),fs=()=>firebase.app(APP).firestore();</scr
 <div id="tor"><section>
 <h1>Aufträge</h1>
 <p>Melde dich an oder erstelle ein Konto, um die App zu benutzen.</p>
-<p><small>Version 13</small></p>
+<p><small>Version 14</small></p>
 <div id="kliste2"></div>
 <div id="kaus"><input id="kmail" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Benutzername" aria-label="Benutzername">
 <input id="kpw" type="password" autocomplete="current-password" placeholder="Passwort (mind. 6 Zeichen)" aria-label="Passwort">
@@ -148,6 +148,7 @@ const fa=()=>firebase.app(APP).auth(),fs=()=>firebase.app(APP).firestore();</scr
 <input id="frist" type="datetime-local">
 <input id="maxmin" inputmode="decimal" placeholder="Maximale Zeit in Minuten (optional)" aria-label="Maximale Zeit in Minuten">
 <input id="maxgeld" inputmode="decimal" placeholder="Maximales Geld in € (optional)" aria-label="Maximales Geld in Euro">
+<div id="wer" hidden></div>
 <button id="neu">Auftrag einstellen</button>
 </section>
 <section><h2>Offene Aufträge</h2><ul id="liste"></ul><p id="ghinweis" hidden>Tritt unter ⚙️ einer Gruppe bei.</p><ul id="gliste" hidden></ul><p id="gmeld2"></p><div id="undo" hidden style="margin-top:.6rem"><span id="utext"></span> <button type="button" class="leise" id="uknopf">Rückgängig</button></div></section>
@@ -440,22 +441,31 @@ for(const[id,a]of[['ter','er'],['tauf','auf'],['ttr','tr']])$(id).onclick=()=>{a
 async function nehmen(j){if(s.aktiv)return melde('Beende zuerst deinen laufenden Auftrag.');
 const ref=gr(s.gruppe).collection('auftraege').doc(j.id);
 try{await db.runTransaction(async tx=>{if(!(await tx.get(ref)).exists)throw{code:'weg'};tx.delete(ref)})}catch(e){return melde(e.code==='weg'?'Der Auftrag ist schon vergeben.':'Das hat nicht geklappt. Bitte Internet prüfen.')}
-const{id,von,uid,...a}=j;s.aktiv={...a,auftraggeber:uid,gruppe:s.gruppe,person:gross(von),summe:0,start:Date.now()};melde('');speichern()}
-function liste(){$('gliste').replaceChildren(...jobs.map(j=>{const li=el('li',''),eigen=j.uid===auth.currentUser.uid,info=el('span',j.name);
+const{id,von,uid,fuer:nur,...a}=j;s.aktiv={...a,auftraggeber:uid,gruppe:s.gruppe,person:gross(von),summe:0,start:Date.now()};melde('');speichern()}
+// Wer darf den Auftrag machen? Ohne Auswahl: alle
+let namen=[],stopp4=null;const fuer=new Set();
+function werwahl(){const andere=namen.filter(n=>n!==ich()).sort();$('wer').hidden=!(an()&&s.gruppe&&andere.length);for(const n of fuer)if(!andere.includes(n))fuer.delete(n);
+const p=el('p','Wer darf den Auftrag machen? (optional, ohne Auswahl alle)');p.className='mut';
+$('wer').replaceChildren(p,...andere.map(n=>{const l=el('label',''),c=el('input','');c.type='checkbox';c.style.width='auto';c.checked=fuer.has(n);c.onchange=()=>c.checked?fuer.add(n):fuer.delete(n);l.style.cssText='display:block;padding:.25rem 0';l.append(c,' '+gross(n));return l}))}
+const darf=j=>j.uid===auth.currentUser.uid||!(j.fuer&&j.fuer.length)||j.fuer.includes(ich());
+function liste(){const sicht=jobs.filter(darf);$('gliste').replaceChildren(...sicht.map(j=>{const li=el('li',''),eigen=j.uid===auth.currentUser.uid,info=el('span',j.name);
 info.append(el('br',''),el('small','Von '+gross(j.von)+' · '+euro(j.lohn)+' pro Stunde'));
 if(j.maxMin)info.append(el('br',''),el('small','Höchstens '+j.maxMin+' Minuten'));if(j.maxGeld)info.append(el('br',''),el('small','Höchstens '+euro(j.maxGeld)));
 if(j.frist)info.append(el('br',''),el('small',(j.frist<=Date.now()?'⚠ Überfällig, bis ':'Bis ')+new Date(j.frist).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'})));
+if(j.fuer&&j.fuer.length)info.append(el('br',''),el('small','Nur für '+j.fuer.map(gross).join(', ')));
 info.style.flex=1;const b=el('button',eigen?'Löschen':'Starten');b.onclick=eigen?()=>gr(s.gruppe).collection('auftraege').doc(j.id).delete():()=>nehmen(j);
 const r=el('div','');r.className='reihe';r.append(info,b);li.append(r);return li}));
-if(!jobs.length)$('gliste').append(el('li','Noch keine Gruppenaufträge.'))}
+if(!sicht.length)$('gliste').append(el('li','Noch keine Gruppenaufträge.'))}
 function gruppe(){const g=an(),drin=g&&!!s.gruppe&&!!ich();
 $('mein').checked=!g;$('mgr').checked=g;$('gbox').hidden=!g;$('gform').hidden=!ich()||drin;$('graus').hidden=!drin;
 $('gname').textContent=drin?'Deine Gruppe: '+s.gruppe:ich()?'':'Für Gruppen brauchst du zuerst einen Benutzernamen.';
 for(const id of ['person','chips'])$(id).style.display=g?'none':'';
 $('liste').hidden=g;$('gliste').hidden=!drin;$('ghinweis').hidden=!g||drin;
-const k=drin?auth.currentUser.uid+'/'+s.gruppe:'';reiter();if(k===key)return;key=k;if(stopp)stopp();if(stopp2)stopp2();if(stopp3)stopp3();stopp=stopp2=stopp3=null;jobs=[];meine=[];gemacht={};letzte=[];reiter();$('gliste').replaceChildren();melde('');
+const k=drin?auth.currentUser.uid+'/'+s.gruppe:'';reiter();if(k===key)return;key=k;if(stopp)stopp();if(stopp2)stopp2();if(stopp3)stopp3();if(stopp4)stopp4();stopp4=null;namen=[];fuer.clear();werwahl();stopp=stopp2=stopp3=null;jobs=[];meine=[];gemacht={};letzte=[];reiter();$('gliste').replaceChildren();melde('');
 if(k)stopp2=gr(s.gruppe).collection('erledigt').where('auftraggeber','==',auth.currentUser.uid).onSnapshot(q=>{meine=q.docs.map(d=>({...d.data(),id:d.id})).sort((a,b)=>b.d-a.d);reiter()},()=>melde('Kein Zugriff. Sind die neuen Regeln veröffentlicht?'));
 if(k)stopp3=gr(s.gruppe).collection('erledigt').where('macher','==',auth.currentUser.uid).onSnapshot(q=>{letzte=q.docs;gemacht=Object.fromEntries(q.docs.map(d=>[s.gruppe+'/'+d.id,d.data().status]));zeigen()},()=>{});
+if(k){const col=gr(s.gruppe).collection('namen');col.doc(auth.currentUser.uid).set({name:ich()}).catch(()=>melde('Mitgliederliste nicht verfügbar. Sind die neuen Regeln veröffentlicht?'));
+stopp4=col.onSnapshot(q=>{namen=q.docs.map(d=>d.data().name);werwahl()},()=>{})}
 if(k)stopp=gr(s.gruppe).collection('auftraege').onSnapshot(q=>{jobs=q.docs.map(d=>({...d.data(),id:d.id}));liste()},e=>melde('Kein Zugriff auf die Gruppe ('+(e&&e.code||'unbekannt')+'). Regeln prüfen oder Gruppe verlassen und neu beitreten.'))}
 const alt=zeigen;window.zeigen=()=>{alt();gruppe();eingang()};
 auth.onAuthStateChanged(()=>zeigen());
@@ -474,7 +484,7 @@ s.gruppe=g;$('gn').value=$('gp').value='';melde('');speichern()
 $('gneu').onclick=()=>rein(true);$('gbei').onclick=()=>rein(false);
 $('graus').onclick=()=>{gr(s.gruppe).collection('mitglieder').doc(auth.currentUser.uid).delete().catch(()=>{});s.gruppe='';speichern()};
 window.gruppenauftrag=a=>{if(!an())return false;if(!s.gruppe||!ich()){sag('Tritt zuerst in den Einstellungen einer Gruppe bei.');return true}
-const{person,...rest}=a;gr(s.gruppe).collection('auftraege').add({...rest,von:ich(),uid:auth.currentUser.uid}).catch(()=>melde('Der Auftrag wurde nicht gespeichert. Bitte erneut einstellen.'));return false||'gesendet'};
+const{person,...rest}=a;if(fuer.size)rest.fuer=[...fuer];gr(s.gruppe).collection('auftraege').add({...rest,von:ich(),uid:auth.currentUser.uid}).catch(()=>melde('Der Auftrag wurde nicht gespeichert. Bitte erneut einstellen.'));fuer.clear();werwahl();return false||'gesendet'};
 $('neu').addEventListener('click',()=>{if(an())$('person').value=gross(ich())},true);
 zeigen()})();
 </script>
