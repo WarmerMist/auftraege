@@ -57,6 +57,14 @@ nav button{min-width:0;padding-left:.15rem;padding-right:.15rem;font-size:.75rem
 #zuv{display:none}
 main.tr #zuv{display:block}
 main.tr #zurt{display:none}
+main:not(.st) #stat,main.nur #stat{display:none}
+main.st:not(.nur) section:not(#stat){display:none}
+#seigen[hidden]{display:none}
+#skacheln{margin-bottom:.9rem}
+#szeit{display:flex;flex-wrap:wrap;gap:.3rem;margin-bottom:.6rem}#szeit button{flex:1;padding:.4rem .2rem;font-size:.8rem}
+#skacheln{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}#skacheln div{border:1px solid var(--line);border-radius:.7rem;padding:.6rem}#skacheln b{display:block;font-size:1.3rem}
+#sbalken{display:flex;align-items:flex-end;gap:.3rem;height:10rem}#sbalken div{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;text-align:center;font-size:.65rem}#sbalken i{display:block;background:var(--acc);border-radius:.3rem .3rem 0 0}
+.sz{display:flex;justify-content:space-between;gap:1rem;padding:.4rem 0;border-bottom:1px solid var(--line)}
 </style>
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -68,7 +76,7 @@ const fa=()=>firebase.app(APP).auth(),fs=()=>firebase.app(APP).firestore();</scr
 <div id="tor"><section>
 <h1>Aufträge</h1>
 <p>Melde dich an oder erstelle ein Konto, um die App zu benutzen.</p>
-<p><small>Version 15</small></p>
+<p><small>Version 16</small></p>
 <div id="kliste2"></div>
 <div id="kaus"><input id="kmail" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Benutzername" aria-label="Benutzername">
 <input id="kpw" type="password" autocomplete="current-password" placeholder="Passwort (mind. 6 Zeichen)" aria-label="Passwort">
@@ -158,8 +166,12 @@ const fa=()=>firebase.app(APP).auth(),fs=()=>firebase.app(APP).firestore();</scr
 <section id="vsec"><h2 id="th">Transaktionen</h2><button type="button" id="zurt" class="leise vnav" hidden style="width:100%;margin-bottom:.5rem">← Transaktionen</button><button type="button" id="zuv" class="leise vnav" style="width:100%;margin-bottom:.5rem">Verlauf ansehen →</button><div id="vtabs" class="reihe" hidden><button type="button" id="ter">Erledigt</button><button type="button" id="tauf" class="leise">Aufgegeben</button><button type="button" id="ttr" hidden>Transaktionen</button></div><ul id="aliste" hidden></ul><h2>Verlauf</h2><select id="sort" aria-label="Verlauf sortieren" style="width:100%;font:inherit;padding:.6rem;border-radius:8px;background:var(--bg);color:var(--ink);border:1px solid var(--line)"><option value="neu">Zuletzt gemacht</option><option value="offen">Noch nicht bezahlt zuerst</option></select>
 <details style="margin:.6rem 0"><summary style="cursor:pointer;color:var(--acc);font-weight:600">Personen auswählen</summary><div id="haken"></div></details><div id="sammel"></div><ul id="verlauf"></ul></section>
 
+<section id="stat"><h2>Statistiken</h2>
+<div id="szeit"></div><div id="seigen" class="reihe" hidden><input type="date" id="svon" aria-label="Von"><input type="date" id="sbis" aria-label="Bis"></div>
+<div id="skacheln"></div><h2>Letzte 6 Monate</h2><p class="mut" id="svgl"></p><div id="sbalken"></div>
+<div id="sgeld"></div><details><summary>Personen</summary><div id="spers"></div></details><details><summary>Aufträge und Durchschnitt</summary><div id="sauf"></div></details></section>
 </main>
-<nav><button id="tStart">Start</button><button id="tNeu" class="leise">Neuer Auftrag</button><button id="tVerlauf" class="leise">Verlauf</button><button id="tTrans" class="leise" hidden>Transaktionen</button></nav>
+<nav><button id="tStart">Start</button><button id="tNeu" class="leise">Neuer Auftrag</button><button id="tVerlauf" class="leise">Verlauf</button><button id="tTrans" class="leise" hidden>Transaktionen</button><button id="tStat" class="leise">Statistik</button></nav>
 <script>
 const $=i=>document.getElementById(i);
 let s={geld:0,ziel:0,auftraege:[],aktiv:null,verlauf:[]};
@@ -328,7 +340,7 @@ function setze(n,t=''){stufe=n;$('loesch').textContent=stufen[n];$('abbr').hidde
 $('abbr').onclick=()=>setze(0);
 $('loesch').onclick=()=>{if(stufe<3)return setze(stufe+1,'Guthaben, Ziel, Aufträge und Verlauf werden gelöscht (wenn du angemeldet bist, auch im Konto). Das kann man nicht rückgängig machen.');
 s={geld:0,ziel:0,auftraege:[],aktiv:null,verlauf:[],gesamt:0};wahl.clear();$('code').value='';sag('');speichern();setze(0,'Alles wurde gelöscht.')};
-function tab(v){if(!$('einst').hidden)$('zahn').click();const c=document.querySelector('main').classList;c.toggle('vl',v==='verlauf'||v==='trans');c.toggle('tr',v==='trans');window.ansichtSetzen&&ansichtSetzen(v);c.toggle('neu',v==='neu');for(const [id,n] of [['tStart','start'],['tNeu','neu'],['tVerlauf','verlauf'],['tTrans','trans']])$(id).className=n===v?'':'leise';if(v==='verlauf'&&$('tVerlauf').hidden)$('tTrans').className='';sag('');scrollTo(0,0)}
+function tab(v){if(!$('einst').hidden)$('zahn').click();const c=document.querySelector('main').classList;c.toggle('vl',v==='verlauf'||v==='trans');c.toggle('tr',v==='trans');c.toggle('st',v==='stat');window.ansichtSetzen&&ansichtSetzen(v);c.toggle('neu',v==='neu');for(const [id,n] of [['tStart','start'],['tNeu','neu'],['tVerlauf','verlauf'],['tTrans','trans'],['tStat','stat']])$(id).className=n===v?'':'leise';if(v==='verlauf'&&$('tVerlauf').hidden)$('tTrans').className='';sag('');scrollTo(0,0)}
 $('tStart').onclick=()=>tab('start');$('tNeu').onclick=()=>tab('neu');$('tVerlauf').onclick=()=>tab('verlauf');$('tTrans').onclick=()=>tab('trans');$('zuv').onclick=()=>tab('verlauf');$('zurt').onclick=()=>tab('trans');
 $('zoeffnen').onclick=()=>{if(!s.link)return sag('Noch kein Link gespeichert. Füg ihn oben ins Link-Feld ein.');window.open(s.link,'_blank','noopener')};
 $('umBtn').onclick=()=>{const minus=s.geld<0,c=cent($('um').value)||(minus&&!$('um').value.trim()?-s.geld:0),vorher=s.spar||0;if(!c||c>Math.abs(s.geld))return sag('Bitte einen Betrag bis zur Höhe deines Guthabens oder Minus eingeben.');const x=minus?-c:c;s.geld-=x;s.spar=vorher+x;$('um').value='';sag(euro(x)+' ins Ziel verschoben.');if(s.ziel&&vorher<s.ziel&&s.spar>=s.ziel)feuerwerk();speichern()};
@@ -501,6 +513,41 @@ function zeige(u){const k=lies();if(u)k[SLOT]=u.email.replace('@auftraegeapp.fir
 for(const id of ['kliste','kliste2'])$(id).replaceChildren(...Object.entries(k).filter(([p])=>id==='kliste'||p!==SLOT).map(([p,n])=>{const b=el('button',p===SLOT?'✓ '+n+' (aktiv)':'Zu '+n+' wechseln');b.type='button';b.className='leise';b.style.cssText='width:100%;margin-top:.4rem';b.disabled=p===SLOT;b.onclick=()=>geh(p);return b}))}
 fa().onAuthStateChanged(zeige);
 $('kplus').onclick=()=>geh('k'+Date.now())})();
+</script>
+<script>
+// Statistik
+(()=>{
+let art='Monat';
+const zahl=x=>x?Math.round(parseFloat(x.replace(/\./g,'').replace(',','.'))*100):0;
+const posten=()=>s.verlauf.map(v=>{const t=v.t||'',m=t.match(/^(.*?): (\d+):(\d\d):(\d\d) = \+/);if(!m||!v.d)return null;
+const tg=t.match(/und ([\d.]+,\d\d)\s€ Trinkgeld/),wer=v.w||(m[1].match(/ für (.+)$/)||[])[1]||'';
+return{d:v.d,p:!!v.p,wer,name:wer&&m[1].endsWith(' für '+wer)?m[1].slice(0,-wer.length-5):m[1],c:betrag(t),tg:zahl(tg&&tg[1]),sek:+m[2]*3600+ +m[3]*60+ +m[4]}}).filter(Boolean);
+const summe=(l,k)=>l.reduce((n,x)=>n+x[k],0),std=sek=>(sek/3600).toLocaleString('de-DE',{maximumFractionDigits:1})+' h';
+const proStd=l=>summe(l,'sek')?euro(Math.round((summe(l,'c')-summe(l,'tg'))*3600/summe(l,'sek'))):'–';
+function grenzen(){const a=new Date();a.setHours(0,0,0,0);
+if(art==='Woche')a.setDate(a.getDate()-(a.getDay()+6)%7);if(art==='Monat')a.setDate(1);if(art==='Jahr')a.setMonth(0,1);
+if(art==='Gesamt')return[0,Infinity];
+if(art==='Eigener'){const v=$('svon').value,b=$('sbis').value;return[v?new Date(v+'T00:00').getTime():0,b?new Date(b+'T23:59:59.999').getTime():Infinity]}
+return[a.getTime(),Infinity]}
+const zeile=(a,b)=>{const d=el('div','');d.className='sz';d.append(el('span',a),el('b',String(b)));return d};
+const gruppen=(l,f)=>{const g={};for(const x of l)(g[f(x)]=g[f(x)]||[]).push(x);return Object.entries(g)};
+function statistik(){if(!document.querySelector('main').classList.contains('st'))return;
+const alle=posten(),[von,bis]=grenzen(),l=alle.filter(x=>x.d>=von&&x.d<=bis);
+$('szeit').replaceChildren(...['Tag','Woche','Monat','Jahr','Gesamt','Eigener'].map(n=>{const b=el('button',n);b.type='button';b.className=n===art?'':'leise';b.onclick=()=>{art=n;statistik()};return b}));
+$('seigen').hidden=art!=='Eigener';
+$('skacheln').replaceChildren(...[['Verdienst',euro(summe(l,'c'))],['Arbeitszeit',std(summe(l,'sek'))],['Aufträge',l.length],['Stundenlohn',proStd(l)]].map(([a,b])=>{const d=el('div',a);d.append(el('b',String(b)));return d}));
+const h=new Date(),monate=[5,4,3,2,1,0].map(i=>{const a=new Date(h.getFullYear(),h.getMonth()-i,1),e=new Date(h.getFullYear(),h.getMonth()-i+1,1);return{n:a.toLocaleDateString('de-DE',{month:'short'}),c:summe(alle.filter(x=>x.d>=a&&x.d<e),'c')}}),max=Math.max(1,...monate.map(m=>m.c)),diff=monate[5].c-monate[4].c;
+$('svgl').textContent='Zum Vormonat: '+(diff<0?'−':'+')+euro(Math.abs(diff));
+$('sbalken').replaceChildren(...monate.map(m=>{const d=el('div',''),i=el('i','');i.style.height=m.c/max*75+'%';d.append(el('span',euro(m.c)),i,el('span',m.n));return d}));
+const offen=l.filter(x=>!x.p);
+$('sgeld').replaceChildren(zeile('Bezahlt',euro(summe(l,'c')-summe(offen,'c'))),zeile('Noch offen',euro(summe(offen,'c'))),zeile('Davon Trinkgeld',euro(summe(l,'tg'))),zeile('Gesamt verdient (immer)',euro(summe(alle,'c'))),zeile('Gesamt gearbeitet (immer)',std(summe(alle,'sek'))));
+$('spers').replaceChildren(...gruppen(l.filter(x=>x.wer),x=>x.wer).sort((a,b)=>summe(b[1],'c')-summe(a[1],'c')).map(([n,p])=>{const d=el('details',''),letzter=p.reduce((a,b)=>b.d>a.d?b:a);d.append(el('summary',n+': '+euro(summe(p,'c'))+' · '+p.length+' Aufträge'),zeile('Arbeitszeit',std(summe(p,'sek'))),zeile('Schnitt pro Auftrag',euro(Math.round(summe(p,'c')/p.length))),zeile('Noch offen',euro(summe(p.filter(x=>!x.p),'c'))),zeile('Letzter Auftrag',letzter.name+', '+new Date(letzter.d).toLocaleDateString('de-DE')));return d}));
+const tage=gruppen(l,x=>new Date(x.d).toDateString()),wt=gruppen(l,x=>new Date(x.d).toLocaleDateString('de-DE',{weekday:'long'})).sort((a,b)=>summe(b[1],'sek')-summe(a[1],'sek'))[0],top=k=>l.reduce((a,b)=>b[k]>a[k]?b:a,l[0]);
+$('sauf').replaceChildren(zeile('Abgeschlossen',l.length),zeile('Offene Aufträge',s.auftraege.length),zeile('Läuft gerade',s.aktiv?1:0),...(l.length?[zeile('Schnitt pro Auftrag',euro(Math.round(summe(l,'c')/l.length))),zeile('Höchster Verdienst',top('c').name+', '+euro(top('c').c)),zeile('Längster Auftrag',top('sek').name+', '+std(top('sek').sek)),zeile('Verdienst pro Arbeitstag',euro(Math.round(summe(l,'c')/tage.length))),zeile('Arbeitszeit pro Arbeitstag',std(summe(l,'sek')/tage.length)),zeile('Längster Arbeitstag',std(Math.max(...tage.map(t=>summe(t[1],'sek'))))),zeile('Meiste Arbeit am',wt[0])]:[]))}
+$('svon').onchange=$('sbis').onchange=statistik;
+const alt=window.zeigen;window.zeigen=()=>{alt();statistik()};
+$('tStat').onclick=()=>{tab('stat');statistik()};
+})();
 </script>
 </body>
 </html>
