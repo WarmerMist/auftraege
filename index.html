@@ -76,7 +76,7 @@ const fa=()=>firebase.app(APP).auth(),fs=()=>firebase.app(APP).firestore();</scr
 <div id="tor"><section>
 <h1>Aufträge</h1>
 <p>Melde dich an oder erstelle ein Konto, um die App zu benutzen.</p>
-<p><small>Version 16</small></p>
+<p><small>Version 17</small></p>
 <div id="kliste2"></div>
 <div id="kaus"><input id="kmail" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Benutzername" aria-label="Benutzername">
 <input id="kpw" type="password" autocomplete="current-password" placeholder="Passwort (mind. 6 Zeichen)" aria-label="Passwort">
@@ -144,6 +144,7 @@ const fa=()=>firebase.app(APP).auth(),fs=()=>firebase.app(APP).firestore();</scr
 <div id="knoepfe"><div class="reihe"><button class="leise" id="pause"></button><button id="ende">Aufgabe beenden</button></div></div>
 <div id="tg" hidden><input id="trink" inputmode="decimal" placeholder="Trinkgeld in € (optional)" aria-label="Trinkgeld in Euro"><div class="reihe"><button class="leise" id="zurueck">Zurück</button><button id="extra" type="button" class="leise" hidden></button>
 <button id="gutbar" type="button" class="leise">Bar bezahlt</button><button id="gut">Aufs Konto</button></div></div>
+<button type="button" id="abbruch" class="leise" style="width:100%;margin-top:.6rem;color:#e5484d">Auftrag abbrechen</button>
 </section>
 <section id="nsec">
 <h2>Neuer Auftrag</h2><p id="nmeld" role="status"></p>
@@ -250,7 +251,7 @@ function tick(){const a=s.aktiv;if(!a)return;$('zeit').textContent=dauer(ms());$
 $('extra').hidden=!a.fertig||!mehr();$('extra').textContent=a.extra?'✓ +'+euro(mehr())+' wird mitgezählt':'+'+euro(mehr())+' mitzählen';$('extra').className=a.extra?'':'leise';
 const ueber=!!((a.maxMin&&ms()>a.maxMin*60000)||(a.maxGeld&&verdient()>a.maxGeld));$('laeuft').classList.toggle('ueber',ueber);
 if(ueber&&!a.alarm&&ton()){a.alarm=true;speichern()}}
-function zeigen(){if(s.spar){s.geld+=s.spar;s.spar=0}
+function zeigen(){$('abbruch').hidden=!!(s.aktiv&&s.aktiv.auftraggeber);if(s.spar){s.geld+=s.spar;s.spar=0}
 const namen=[...(s.personen||[]),...s.auftraege.map(a=>a.person),s.aktiv?.person,...s.verlauf.map(v=>v.w??((v.t||v).match(/ für (.+?): \d\d:/)||[])[1])];
 const alle=[...new Set(['Mama','Papa','JoJo',...namen.filter(Boolean).sort((a,b)=>a.localeCompare(b,'de'))])];
 $('personen').replaceChildren(...alle.map(n=>{const o=el('option','');o.value=n;return o}));
@@ -307,7 +308,11 @@ $('extra').onclick=()=>{s.aktiv.extra=!s.aktiv.extra;speichern()};
 const gutschreiben=bar=>{const w=$('trink').value.trim(),t=cent(w);if(w&&!t&&!/^0([.,]0*)?\s*€?$/.test(w))return sag('Bitte das Trinkgeld als Zahl eingeben, z. B. 2,50.');const plus=s.aktiv.extra?mehr():0,c=basis()+plus,vorher=s.geld;const grp=!!(s.aktiv.auftraggeber&&window.meldeErledigt);if(!grp&&!bar)s.geld+=c+t;s.gesamt+=c+t;if(!grp&&s.ziel&&vorher<s.ziel&&s.geld>=s.ziel)feuerwerk();const gid=grp?meldeErledigt(s.aktiv,c+t):'';log(titel(s.aktiv)+': '+dauer(ms())+' = +'+euro(c)+(t?' und '+euro(t)+' Trinkgeld':'')+(plus?' (davon '+euro(plus)+' über dem Limit)':'')+(bar&&!grp?' (bar bezahlt)':''),s.aktiv.ende,s.aktiv.person);if(gid)s.verlauf[0].gid=gid;else if(bar)s.verlauf[0].p=true;sag(grp?euro(c+t)+' erfasst. Gutschrift bei Überweisung.':euro(c+t)+(bar?' bar bezahlt.':' gutgeschrieben.'));s.aktiv=null;$('trink').value='';speichern()};
 $('zielBtn').onclick=()=>{const c=cent($('ziel').value);let l=$('zlink').value.trim();if(l&&!/^https?:\/\//i.test(l))l='https://'+l;
 if(!c&&!(l&&s.ziel))return sag('Bitte einen Zielbetrag eingeben.');if(c){s.ziel=c;s.link=l}else s.link=l;$('ziel').value='';sag('');speichern()};
-$('gut').onclick=()=>gutschreiben(false);$('gutbar').onclick=()=>gutschreiben(true);
+$('gut').onclick=()=>gutschreiben(false);
+// Abbrechen (nur eigene Aufträge): nichts wird gutgeschrieben, der Auftrag ist wieder offen
+let abzeit;const abtext=()=>{clearTimeout(abzeit);abzeit=0;$('abbruch').textContent='Auftrag abbrechen'};
+$('abbruch').onclick=()=>{if(!s.aktiv||s.aktiv.auftraggeber)return;if(!abzeit){$('abbruch').textContent='Nochmal tippen: ohne Geld abbrechen';abzeit=setTimeout(abtext,4000);return}
+abtext();const{name,lohn,person,frist,maxMin,maxGeld}=s.aktiv;s.auftraege.push({name,lohn,person,frist,maxMin,maxGeld});s.aktiv=null;$('trink').value='';speichern();sag('Abgebrochen. Der Auftrag ist wieder offen.')};$('gutbar').onclick=()=>gutschreiben(true);
 $('einloesen').onclick=()=>{const c=s.ziel;if(!c||s.geld<c)return;s.geld-=c;s.ziel=0;s.link='';log('Abgezogen: Ziel −'+euro(c)+mitGrund('gz'));sag('Ziel eingelöst, '+euro(c)+' abgezogen.');speichern()};
 const abziehen=vomZiel=>{const c=cent($('ab').value);if(!c)return sag('Bitte einen Betrag eingeben.');if(vomZiel)s.spar=(s.spar||0)-c;else s.geld-=c;log('Abgezogen: −'+euro(c)+(vomZiel?' (vom Ziel)':'')+mitGrund('grund'));$('ab').value='';sag(euro(c)+' abgezogen.');speichern()};
 $('abBtn').onclick=()=>abziehen(false);$('abZiel').onclick=()=>abziehen(true);
